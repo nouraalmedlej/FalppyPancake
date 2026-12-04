@@ -3,76 +3,163 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 #endif
 
-// Attach to the Pancake. Set its Tag to "Player".
-// Needs: Rigidbody 2D + Circle Collider 2D on the same object.
+// Attach to the Pancake. Tag = "Player".
+// Needs Rigidbody 2D + Circle Collider 2D (NOT trigger).
+// The pans are now TRIGGERS, so the pancake flies through them and loses power instead of dying.
 public class PancakeScript : MonoBehaviour
 {
     [Header("Physics")]
     public Rigidbody2D rb;
-    public float flapStrength = 10f;
-    public float deadZoneY = 4.5f;     // touching the counter or flying off the top = lose
+    public float flapStrength = 8f;
+    public float groundY = -4.2f;       // the kitchen counter
+    public float ceilingY = 4.8f;       // top of the screen
 
-    [Header("Sprites")]
-    public SpriteRenderer sr;          // the Pancake's own Sprite Renderer
-    public Sprite normalSprite;        // pancake_normal
-    public Sprite flapSprite;          // pancake_flap
-    public Sprite hurtSprite;          // pancake_hurt
-    public float flapFaceTime = 0.15f; // how long the flap face stays
+    [Header("Character (from the shop)")]
+    public CharacterDatabase database;
+    public SpriteRenderer sr;
+    public float flapFaceTime = 0.15f;
 
+    [Header("Hits")]
+    public float invincibleTime = 1f;   // after a hit, no damage for 1 second (pancake blinks)
+
+    [Header("Power-up visuals (children of the Pancake)")]
+    public GameObject shieldBubble;
+    public GameObject magnetIcon;
+
+    private Sprite normalSprite, flapSprite, hurtSprite;
     private LogicScript logic;
-    private bool isAlive = true;
+    private float invincibleTimer = 0f;
+    private float faceTimer = 0f;
+    private bool stopped = false;
 
     void Start()
     {
         logic = FindFirstObjectByType<LogicScript>();
         if (sr == null) sr = GetComponent<SpriteRenderer>();
         if (rb == null) rb = GetComponent<Rigidbody2D>();
-        if (normalSprite != null) sr.sprite = normalSprite;
+
+        // Use the character chosen in the shop
+        CharacterSkin skin = database != null ? database.Get(GameSettings.characterIndex) : null;
+        if (skin != null)
+        {
+            normalSprite = skin.normal;
+            flapSprite = skin.flap;
+            hurtSprite = skin.hurt;
+        }
+        else
+        {
+            normalSprite = flapSprite = hurtSprite = sr.sprite;
+        }
+        sr.sprite = normalSprite;
+
+        if (shieldBubble != null) shieldBubble.SetActive(false);
+        if (magnetIcon != null) magnetIcon.SetActive(false);
     }
 
     void Update()
     {
-        if (!isAlive) return;
+        if (!logic.isGameActive)
+        {
+            if (!stopped) StopPancake();
+            return;
+        }
 
         if (FlapPressed())
         {
-#if UNITY_6000_0_OR_NEWER
-            rb.linearVelocity = Vector2.up * flapStrength;
-#else
-            rb.velocity = Vector2.up * flapStrength;
-#endif
-            if (flapSprite != null)
-            {
-                sr.sprite = flapSprite;
-                CancelInvoke(nameof(ResetSprite));
-                Invoke(nameof(ResetSprite), flapFaceTime);
-            }
+            SetVelocity(Vector2.up * flapStrength);
+            ShowFace(flapSprite, flapFaceTime);
         }
 
-        if (Mathf.Abs(transform.position.y) > deadZoneY)
+        // Touching the counter = a hit, and the pancake bounces back up
+        if (transform.position.y < groundY)
         {
-            Die();
-            logic.FellOffScreen();
+            transform.position = new Vector3(transform.position.x, groundY, 0);
+            SetVelocity(Vector2.up * flapStrength);
+            TryHit();
+        }
+
+        // Can't fly above the screen
+        if (transform.position.y > ceilingY)
+        {
+            transform.position = new Vector3(transform.position.x, ceilingY, 0);
+            if (GetVelocity().y > 0) SetVelocity(Vector2.zero);
+        }
+
+        // Blink while invincible
+        if (invincibleTimer > 0)
+        {
+            invincibleTimer -= Time.deltaTime;
+            sr.enabled = invincibleTimer <= 0 || Mathf.Repeat(invincibleTimer, 0.2f) > 0.1f;
+        }
+
+        // Go back to the normal face
+        if (faceTimer > 0)
+        {
+            faceTimer -= Time.deltaTime;
+            if (faceTimer <= 0) sr.sprite = normalSprite;
+        }
+
+        if (shieldBubble != null) shieldBubble.SetActive(logic.shieldActive);
+        if (magnetIcon != null) magnetIcon.SetActive(logic.magnetActive);
+    }
+
+    // Pans have the tag "Obstacle" and their colliders are triggers
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        if (other.CompareTag("Obstacle"))
+            TryHit();
+    }
+
+    void TryHit()
+    {
+        if (!logic.isGameActive || invincibleTimer > 0) return;
+
+        invincibleTimer = invincibleTime;
+
+        if (logic.shieldActive)
+        {
+            logic.ShieldBlocked();          // shield protects: no power lost
+        }
+        else
+        {
+            logic.HitObstacle();            // -5% power
+            ShowFace(hurtSprite, 0.5f);
         }
     }
 
-    void OnCollisionEnter2D(Collision2D collision)
+    void StopPancake()
     {
-        if (!isAlive) return;
-        Die();
-        logic.HitObstacle();
+        stopped = true;
+        rb.simulated = false;               // freeze in place
+        sr.enabled = true;
+        if (logic.power <= 0) sr.sprite = hurtSprite;
+        if (shieldBubble != null) shieldBubble.SetActive(false);
+        if (magnetIcon != null) magnetIcon.SetActive(false);
     }
 
-    void Die()
+    void ShowFace(Sprite face, float time)
     {
-        isAlive = false;
-        CancelInvoke(nameof(ResetSprite));
-        if (hurtSprite != null) sr.sprite = hurtSprite;
+        if (face == null) return;
+        sr.sprite = face;
+        faceTimer = time;
     }
 
-    void ResetSprite()
+    void SetVelocity(Vector2 v)
     {
-        if (isAlive && normalSprite != null) sr.sprite = normalSprite;
+#if UNITY_6000_0_OR_NEWER
+        rb.linearVelocity = v;
+#else
+        rb.velocity = v;
+#endif
+    }
+
+    Vector2 GetVelocity()
+    {
+#if UNITY_6000_0_OR_NEWER
+        return rb.linearVelocity;
+#else
+        return rb.velocity;
+#endif
     }
 
     bool FlapPressed()

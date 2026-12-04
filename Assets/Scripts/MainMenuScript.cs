@@ -1,13 +1,12 @@
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 
-// Attach to an empty "MenuManager" object in the MainMenu scene.
+// Attach to "MenuManager" in the MainMenu scene.
 public class MainMenuScript : MonoBehaviour
 {
-    public GameObject levelPanel;      // panel holding the Easy / Hard buttons
-    public TMP_Text selectedLevelText;    //  label like "Level: Easy"
+    public GameObject levelPanel;
+    public TMP_Text selectedLevelText;
     public string gameSceneName = "GameScene";
 
     void Start()
@@ -16,13 +15,8 @@ public class MainMenuScript : MonoBehaviour
         UpdateLabel();
     }
 
-    // "Select Level" button
-    public void OpenLevelSelect()
-    {
-        levelPanel.SetActive(true);
-    }
+    public void OpenLevelSelect() { levelPanel.SetActive(true); }
 
-    // "Easy" button inside the panel
     public void SelectEasy()
     {
         GameSettings.SetEasy();
@@ -30,7 +24,6 @@ public class MainMenuScript : MonoBehaviour
         UpdateLabel();
     }
 
-    // "Hard" button inside the panel
     public void SelectHard()
     {
         GameSettings.SetHard();
@@ -38,11 +31,7 @@ public class MainMenuScript : MonoBehaviour
         UpdateLabel();
     }
 
-    // "Play" button
-    public void Play()
-    {
-        SceneManager.LoadScene(gameSceneName);
-    }
+    public void Play() { SceneManager.LoadScene(gameSceneName); }
 
     void UpdateLabel()
     {

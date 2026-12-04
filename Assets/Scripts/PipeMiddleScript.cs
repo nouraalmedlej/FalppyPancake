@@ -1,12 +1,10 @@
 using UnityEngine;
 
-// Attach to the invisible trigger in the gap (Box Collider 2D with Is Trigger ON).
-// Optional: put a Butter sprite as a child of the obstacle, centered in the gap,
-// and drag it into the "butter" slot so it disappears when collected.
+// Attach to the invisible "Middle" trigger in the gap. Counts passed pans.
 public class PipeMiddleScript : MonoBehaviour
 {
-    public GameObject butter;
     private LogicScript logic;
+    private bool counted = false;
 
     void Start()
     {
@@ -15,10 +13,10 @@ public class PipeMiddleScript : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.CompareTag("Player"))
+        if (!counted && other.CompareTag("Player"))
         {
-            logic.AddScore(1);
-            if (butter != null) butter.SetActive(false);
+            counted = true;     // count each pan only once
+            logic.AddPipe();
         }
     }
 }
