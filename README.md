@@ -2,6 +2,8 @@
 
 A cute 2D Flappy Bird–style game made in **Unity**, where a fluffy, smiling pancake flies through a cozy kitchen, dodging frying pans and collecting butter.
 
+🎮 **[Play it in your browser on itch.io](https://noura-almedlej.itch.io/flappy-pancake)**
+
 ![Gameplay](Screenshots/gameplay.jpg)
 
 ## About the Project
